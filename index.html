@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SlotSaver · Orfalea Advising</title>
+<script src="config.js"></script>
+<style>
+  :root {
+    --bg:#f6f7f9; --panel:#fff; --ink:#1b1f24; --muted:#5d6670; --line:#e3e6ea;
+    --green:#154734; --green-2:#1f6b4f; --gold:#bd8b13; --red:#b42318; --amber:#b54708; --blue:#1d4ed8;
+    --chip:#eef1f4; --radius:10px;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--green); color:#fff; padding:12px 20px; display:flex; align-items:center; gap:16px; flex-wrap:wrap; }
+  header h1 { font-size:18px; margin:0; letter-spacing:.2px; }
+  header .sub { opacity:.8; font-size:12px; }
+  header .spacer { flex:1; }
+  header label { font-size:12px; opacity:.9; display:flex; align-items:center; gap:6px; }
+  header select, header input { border-radius:6px; border:0; padding:5px 8px; font:inherit; }
+  nav { display:flex; gap:2px; background:#fff; border-bottom:1px solid var(--line); padding:0 12px; overflow-x:auto; }
+  nav button { background:none; border:0; padding:12px 14px; font:inherit; color:var(--muted); cursor:pointer; border-bottom:2px solid transparent; white-space:nowrap; }
+  nav button.active { color:var(--green); border-bottom-color:var(--green); font-weight:600; }
+  nav .badge { background:var(--gold); color:#fff; border-radius:10px; padding:0 6px; font-size:11px; margin-left:4px; }
+  main { padding:18px 20px 60px; max-width:1280px; margin:0 auto; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px; margin-bottom:16px; }
+  .panel h2 { font-size:15px; margin:0 0 12px; }
+  .panel h3 { font-size:13px; margin:14px 0 8px; color:var(--muted); text-transform:uppercase; letter-spacing:.4px; }
+  .row { display:flex; gap:16px; flex-wrap:wrap; }
+  .col { flex:1; min-width:300px; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(170px,1fr)); gap:12px; }
+  .kpi { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; }
+  .kpi .v { font-size:24px; font-weight:650; font-variant-numeric:tabular-nums; }
+  .kpi .l { color:var(--muted); font-size:12px; }
+  button.btn { background:var(--green); color:#fff; border:0; border-radius:7px; padding:8px 14px; font:inherit; font-weight:600; cursor:pointer; }
+  button.btn:hover { background:var(--green-2); }
+  button.btn.secondary { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  button.btn.danger { background:#fff; color:var(--red); border:1px solid #f1c4c0; }
+  button.btn:disabled { opacity:.5; cursor:wait; }
+  button.link { background:#eef4ff; color:var(--blue); border:1px solid #c9d8fb; border-radius:6px; padding:6px 12px; font:inherit; cursor:pointer; }
+  textarea, input[type=text], input[type=number], select.inp { width:100%; border:1px solid var(--line); border-radius:7px; padding:8px 10px; font:inherit; background:#fff; }
+  textarea { min-height:110px; resize:vertical; }
+  table { width:100%; border-collapse:collapse; font-size:13px; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:12px; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .chip { display:inline-block; padding:1px 8px; border-radius:10px; font-size:12px; background:var(--chip); white-space:nowrap; }
+  .chip.booked, .chip.reminded { background:#eef4ff; color:var(--blue); }
+  .chip.confirmed, .chip.approved, .chip.open, .chip.resolved, .chip.rescheduled { background:#e7f5ee; color:var(--green-2); }
+  .chip.pending_review, .chip.pending { background:#fff4e5; color:var(--amber); }
+  .chip.cancelled, .chip.rejected { background:#f3f4f6; color:#4b5563; }
+  .chip.exception { background:#fde8e7; color:var(--red); }
+  .chip.held { background:#f5efe0; color:#7a5b0c; }
+  .list { display:flex; flex-direction:column; gap:6px; }
+  .appt { border:1px solid var(--line); border-radius:8px; padding:9px 11px; cursor:pointer; background:#fff; }
+  .appt.sel { border-color:var(--green); box-shadow:0 0 0 2px #15473422; }
+  .appt .n { font-weight:600; }
+  .appt .t { color:var(--muted); font-size:12px; }
+  .thread { display:flex; flex-direction:column; gap:10px; max-height:420px; overflow:auto; padding:4px; }
+  .msg { border-radius:10px; padding:10px 12px; white-space:pre-wrap; max-width:88%; }
+  .msg.out { background:#f1f5f3; border:1px solid #dbe7e1; align-self:flex-start; }
+  .msg.in { background:#eef4ff; border:1px solid #d5e2fb; align-self:flex-end; }
+  .msg.sys { background:#fafafa; border:1px dashed var(--line); align-self:center; color:var(--muted); font-style:italic; }
+  .msg .meta { font-size:11px; color:var(--muted); margin-bottom:4px; white-space:normal; }
+  .analysis { background:#fbfaf6; border:1px solid #eadfbf; border-radius:8px; padding:12px; font-size:13px; }
+  .analysis dl { display:grid; grid-template-columns:130px 1fr; gap:4px 10px; margin:0; }
+  .analysis dt { color:var(--muted); }
+  .analysis dd { margin:0; }
+  .card { border:1px solid var(--line); border-left:4px solid var(--gold); border-radius:8px; padding:14px; margin-bottom:12px; background:#fff; }
+  .card h4 { margin:0 0 4px; font-size:14px; }
+  .card .why { background:#fbfaf6; border-radius:6px; padding:8px 10px; margin:8px 0; font-size:13px; }
+  .muted { color:var(--muted); }
+  .small { font-size:12px; }
+  .toast { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); background:#1b1f24; color:#fff; padding:10px 16px; border-radius:8px; max-width:640px; box-shadow:0 6px 24px #0003; z-index:10; }
+  .toast.err { background:var(--red); }
+  .hide { display:none !important; }
+  .flex { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  .setup { background:#fff4e5; border:1px solid #f5d29b; padding:12px 16px; border-radius:8px; margin-bottom:16px; }
+  details summary { cursor:pointer; color:var(--blue); }
+  .ok { color:var(--green-2); font-weight:600; } .bad { color:var(--red); font-weight:600; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SlotSaver</h1>
+    <div class="sub">Orfalea Advising · no-show and slot-release agent</div>
+  </div>
+  <div class="spacer"></div>
+  <label>Model <select id="model"></select></label>
+  <label>Signed in as <input id="advisor" type="text" value="Advisor Rivera" style="width:140px"></label>
+</header>
+<nav id="tabs">
+  <button data-tab="overview" class="active">Overview</button>
+  <button data-tab="inbox">Student inbox</button>
+  <button data-tab="queue">Advisor queue <span id="qcount" class="badge hide"></span></button>
+  <button data-tab="slots">Slots &amp; waitlist</button>
+  <button data-tab="memory">Memory</button>
+  <button data-tab="log">Activity log <span id="xcount" class="badge hide"></span></button>
+  <button data-tab="eval">Model comparison</button>
+</nav>
+<main>
+  <div id="setup" class="setup hide">
+    <b>Setup needed:</b> put your Supabase Project URL and anon key in <code>config.js</code>. See <code>DEPLOY.md</code>.
+  </div>
+
+  <!-- OVERVIEW -->
+  <section id="tab-overview">
+    <div class="panel">
+      <div class="flex">
+        <button class="btn" id="btnScan">Run reminder scan</button>
+        <button class="btn secondary" id="btnReset">Reset demo</button>
+        <button class="btn secondary" id="btnDiscord">Send test post to Discord</button>
+        <span class="muted small" id="cfgStatus"></span>
+      </div>
+      <p class="muted small" style="margin:10px 0 0">The scan finds booked appointments in the next 48 hours and emails a reminder (a fixed rule, no AI). Replies go through the agent; anything that contacts a student, releases a slot, or moves a booking waits for an advisor in the <b>Advisor queue</b>.</p>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="panel" style="margin-top:16px">
+      <h2>Appointments in the reminder window</h2>
+      <table id="apptTable"></table>
+    </div>
+  </section>
+
+  <!-- INBOX -->
+  <section id="tab-inbox" class="hide">
+    <div class="row">
+      <div class="panel" style="flex:0 0 300px">
+        <h2>Appointments</h2>
+        <div class="list" id="apptList"></div>
+      </div>
+      <div class="col">
+        <div class="panel">
+          <h2 id="threadTitle">Pick an appointment</h2>
+          <div class="thread" id="thread"></div>
+          <div id="replyBox" class="hide" style="margin-top:12px">
+            <div class="flex" style="margin-bottom:10px">
+              <span class="muted small">Reminder links:</span>
+              <button class="link" data-click="Confirm">Confirm</button>
+              <button class="link" data-click="Cancel">Cancel</button>
+              <button class="link" data-click="Reschedule">Reschedule</button>
+              <span class="spacer" style="flex:1"></span>
+              <button class="btn secondary" id="btnNoReply" title="Pretend the 24-hour reply window closed with no answer">Simulate 24 h with no reply</button>
+            </div>
+            <label class="small muted">Reply from (email)</label>
+            <input type="text" id="fromEmail">
+            <label class="small muted" style="display:block;margin-top:8px">Student's reply</label>
+            <textarea id="replyText" placeholder="Type what the student writes back…"></textarea>
+            <div class="flex" style="margin-top:8px">
+              <button class="btn" id="btnSend">Send reply as student</button>
+              <span class="muted small">Test inputs are in <code>test-data/</code>.</span>
+            </div>
+          </div>
+        </div>
+        <div class="panel hide" id="analysisPanel">
+          <h2>What the agent did</h2>
+          <div class="analysis" id="analysis"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- QUEUE -->
+  <section id="tab-queue" class="hide">
+    <div class="panel">
+      <h2>Waiting for your decision</h2>
+      <p class="muted small" style="margin-top:-6px">The agent never contacts students, releases slots, or moves bookings on its own. Review its evidence, edit the text if you want, then approve or reject. If nobody decides, the booking stays held.</p>
+      <div id="pendingList"></div>
+    </div>
+    <div class="panel">
+      <h2>Decided</h2>
+      <table id="decidedTable"></table>
+    </div>
+  </section>
+
+  <!-- SLOTS -->
+  <section id="tab-slots" class="hide">
+    <div class="row">
+      <div class="panel col"><h2>Slots</h2><table id="slotTable"></table></div>
+      <div class="panel" style="flex:0 0 320px"><h2>Waitlist</h2><table id="waitTable"></table>
+        <p class="muted small">When a slot is released, SlotSaver posts to the waitlist's Discord channel (the external tool), after the advisor approves.</p></div>
+    </div>
+  </section>
+
+  <!-- MEMORY -->
+  <section id="tab-memory" class="hide">
+    <div class="panel">
+      <h2>What SlotSaver remembers about students (across sessions)</h2>
+      <p class="muted small" style="margin-top:-6px">Saved by the agent from students' own words, used the next time it handles that student. Advisors can delete any line. Within one appointment, the agent also re-reads the whole email thread every time (memory within a session).</p>
+      <table id="memTable"></table>
+    </div>
+  </section>
+
+  <!-- LOG -->
+  <section id="tab-log" class="hide">
+    <div class="panel"><h2>Exceptions (for the advising coordinator)</h2><table id="excTable"></table></div>
+    <div class="panel"><h2>Outcomes</h2><table id="outTable"></table></div>
+    <div class="panel"><h2>Agent steps (time, tokens, cost)</h2><table id="runTable"></table></div>
+  </section>
+
+  <!-- EVAL -->
+  <section id="tab-eval" class="hide">
+    <div class="panel">
+      <h2>Compare models on the labeled test replies</h2>
+      <div class="flex">
+        <select class="inp" id="evalModel" style="width:260px"></select>
+        <label class="flex small"><input type="checkbox" id="evalFast" checked> Fast path on (skip the AI for link clicks and one-word answers)</label>
+        <button class="btn" id="btnEval">Run test set</button>
+      </div>
+      <p class="muted small">Runs each reply in <code>eval_cases</code> (same as <code>test-data/eval_cases.csv</code>) through the Skill and the chosen model, without changing any appointments.</p>
+      <table id="evalTable"></table>
+    </div>
+    <div class="row">
+      <div class="panel col">
+        <h2>Model prices (USD per 1M tokens)</h2>
+        <p class="muted small" style="margin-top:-6px">Copy from <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google's Gemini pricing page</a>. Saved in this browser.</p>
+        <table id="priceTable"></table>
+        <div class="flex" style="margin-top:8px">
+          <input type="text" id="priceModel" placeholder="model name" style="width:200px">
+          <input type="number" id="priceIn" placeholder="input $" step="0.01" style="width:100px">
+          <input type="number" id="priceOut" placeholder="output $" step="0.01" style="width:100px">
+          <button class="btn secondary" id="btnPrice">Save price</button>
+        </div>
+      </div>
+      <div class="panel col">
+        <h2>Doing it by hand (baseline)</h2>
+        <label class="small muted">Minutes for staff to read a reply, decide, and act</label>
+        <input type="number" id="manMin" step="0.5">
+        <label class="small muted" style="display:block;margin-top:8px">Staff hourly wage (USD)</label>
+        <input type="number" id="manWage" step="0.5">
+        <p class="small" id="manOut"></p>
+      </div>
+    </div>
+  </section>
+</main>
+<div id="toast" class="toast hide"></div>
+
+<script>
+const CFG = window.SLOTSAVER_CONFIG || {};
+const API = (CFG.SUPABASE_URL || "").replace(/\/$/, "") + "/functions/v1/agent";
+const configured = CFG.SUPABASE_URL && !CFG.SUPABASE_URL.includes("YOUR-PROJECT");
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const fmt = (t) => t ? new Date(t).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
+const chip = (s) => `<span class="chip ${esc(s)}">${esc(String(s).replace(/_/g, " "))}</span>`;
+const store = {
+  get(k, d) { try { const v = localStorage.getItem("slotsaver." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem("slotsaver." + k, JSON.stringify(v)); } catch {} },
+};
+
+let S = null, selected = null, lastAnalysis = {};
+
+async function api(action, body = {}) {
+  const res = await fetch(API, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", apikey: CFG.SUPABASE_ANON_KEY || "", Authorization: "Bearer " + (CFG.SUPABASE_ANON_KEY || "") },
+    body: JSON.stringify({ action, ...body }),
+  });
+  const j = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+  if (!res.ok || j.error) throw new Error(j.error || j.message || `HTTP ${res.status}`);
+  return j;
+}
+function toast(msg, err = false) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast" + (err ? " err" : "");
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add("hide"), err ? 7000 : 4000);
+}
+async function busy(btn, fn) {
+  if (btn) btn.disabled = true;
+  try { return await fn(); } catch (e) { toast(e.message, true); } finally { if (btn) btn.disabled = false; }
+}
+const model = () => $("#model").value;
+const advisor = () => $("#advisor").value.trim() || "Advisor";
+
+// ---------- cost helpers ----------
+function prices() { return store.get("prices", {}); }
+function costOf(m, tin, tout) {
+  const p = prices()[m]; if (!p) return null;
+  return (tin * p[0] + tout * p[1]) / 1e6;
+}
+const money = (v) => v == null ? "<span class='muted'>set price</span>" : (v < 0.01 ? "$" + v.toFixed(5) : "$" + v.toFixed(3));
+function manual() { return { min: store.get("manMin", 3), wage: store.get("manWage", 18) }; }
+
+// ---------- render ----------
+async function refresh() {
+  if (!configured) return;
+  S = await api("state");
+  renderAll();
+}
+function renderAll() {
+  const pend = S.approvals.filter((a) => a.status === "pending").length;
+  $("#qcount").textContent = pend; $("#qcount").classList.toggle("hide", !pend);
+  const ox = S.exceptions.filter((e) => e.status === "open").length;
+  $("#xcount").textContent = ox; $("#xcount").classList.toggle("hide", !ox);
+  const c = S.config;
+  $("#cfgStatus").innerHTML = `Gemini <span class="${c.gemini_configured ? "ok" : "bad"}">${c.gemini_configured ? "✓" : "✗"}</span> · Discord <span class="${c.discord_configured ? "ok" : "bad"}">${c.discord_configured ? "✓" : "✗"}</span> · <a href="${esc(c.skill_url.replace("raw.githubusercontent.com", "github.com").replace("/main/", "/blob/main/"))}" target="_blank" rel="noopener">Skill file</a>`;
+  renderOverview(); renderInbox(); renderQueue(); renderSlots(); renderMemory(); renderLog(); renderEval();
+}
+
+function renderOverview() {
+  const A = S.appointments;
+  const reminded = A.filter((a) => a.reminder_sent_at).length;
+  const reopened = S.outcomes.filter((o) => o.reopened_at);
+  const llmRuns = S.runs.filter((r) => r.kind === "classify_reply" || r.kind === "no_reply_review");
+  const avgS = llmRuns.length ? llmRuns.reduce((s, r) => s + r.latency_ms, 0) / llmRuns.length / 1000 : 0;
+  let cost = 0, priced = true;
+  for (const r of llmRuns) if (r.used_llm) { const c = costOf(r.model, r.input_tokens, r.output_tokens); if (c == null) priced = false; else cost += c; }
+  const m = manual();
+  const kp = [
+    [reminded, "reminders sent"],
+    [A.filter((a) => a.status === "confirmed").length, "confirmed"],
+    [S.approvals.filter((a) => a.status === "pending").length, "waiting on advisor"],
+    [reopened.length, "slots reopened"],
+    [S.exceptions.filter((e) => e.status === "open").length, "open exceptions"],
+    [llmRuns.length ? avgS.toFixed(1) + " s" : "–", "avg agent time per case"],
+    [llmRuns.length ? (priced ? money(cost / llmRuns.length) : "set prices") : "–", "avg AI cost per case"],
+    [m.min + " min · $" + (m.min / 60 * m.wage).toFixed(2), "same work by hand"],
+  ];
+  $("#kpis").innerHTML = kp.map(([v, l]) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div></div>`).join("");
+  $("#apptTable").innerHTML = `<tr><th>#</th><th>Student</th><th>When</th><th>Advisor</th><th>Registers</th><th>Status</th></tr>` +
+    A.map((a) => `<tr><td>${a.id}</td><td>${esc(a.student_name)}<div class="muted small">${esc(a.student_email || "no email on file")}</div></td><td>${fmt(a.starts_at)}</td><td>${esc(a.advisor_name)}</td><td>${esc(String(a.registration_date).slice(0, 10))}</td><td>${chip(a.status)}</td></tr>`).join("");
+}
+
+function renderInbox() {
+  $("#apptList").innerHTML = S.appointments.map((a) => `<div class="appt ${selected === a.id ? "sel" : ""}" data-id="${a.id}">
+      <div class="flex"><span class="n">${esc(a.student_name)}</span><span style="flex:1"></span>${chip(a.status)}</div>
+      <div class="t">#${a.id} · ${fmt(a.starts_at)} · ${esc(a.advisor_name)}</div></div>`).join("");
+  document.querySelectorAll(".appt").forEach((el) => el.onclick = () => { selected = +el.dataset.id; $("#replyText").value = ""; renderInbox(); });
+  const a = S.appointments.find((x) => x.id === selected);
+  if (!a) { $("#replyBox").classList.add("hide"); $("#analysisPanel").classList.add("hide"); $("#thread").innerHTML = "<p class='muted'>Run the reminder scan on the Overview tab, then pick a student on the left.</p>"; return; }
+  $("#threadTitle").textContent = `${a.student_name} · ${fmt(a.starts_at)} with ${a.advisor_name}`;
+  const msgs = S.messages.filter((m) => m.appointment_id === a.id);
+  $("#thread").innerHTML = msgs.length ? msgs.map((m) => {
+    if (m.meta?.system) return `<div class="msg sys">${esc(m.body)}${m.label ? " → " + chip(m.label) : ""}</div>`;
+    const who = m.direction === "out" ? `Orfalea Advising → ${esc(a.student_email || "")}` : `${esc(m.from_email)} → Orfalea Advising`;
+    const lab = m.label ? ` · agent label ${chip(m.label)}${m.confidence != null && m.confidence < 1 ? ` (${(+m.confidence).toFixed(2)})` : ""}` : "";
+    const appr = m.meta?.approved_by ? ` · approved by ${esc(m.meta.approved_by)}` : "";
+    return `<div class="msg ${m.direction}"><div class="meta">${who} · ${fmt(m.created_at)}${lab}${appr}</div>${esc(m.body)}</div>`;
+  }).join("") : `<p class="muted">No emails yet. ${a.student_email ? "Run the reminder scan first." : "This student has no email on file, so the scan sends this case to exceptions."}</p>`;
+  $("#thread").scrollTop = 1e6;
+  $("#replyBox").classList.toggle("hide", !a.reminder_sent_at);
+  if (document.activeElement !== $("#fromEmail")) $("#fromEmail").value = a.student_email || "";
+  const an = lastAnalysis[a.id];
+  $("#analysisPanel").classList.toggle("hide", !an);
+  if (an) $("#analysis").innerHTML = analysisHtml(an);
+}
+function analysisHtml(r) {
+  if (r.ignored || r.exception) return `<p>${esc(r.message)}</p>`;
+  const x = r.result || {};
+  const slotsById = Object.fromEntries(S.slots.map((s) => [s.id, s]));
+  const offered = (x.offered_slot_ids || []).map((id) => slotsById[id] ? fmt(slotsById[id].starts_at) : "#" + id).join("; ");
+  const c = x.model ? costOf(x.model, x.input_tokens || 0, x.output_tokens || 0) : 0;
+  return `<dl>
+    <dt>Label</dt><dd>${chip(x.label)} ${x.confidence != null ? `confidence ${(+x.confidence).toFixed(2)}` : ""}</dd>
+    ${x.recommendation ? `<dt>Recommendation</dt><dd><b>${esc(x.recommendation)}</b></dd>` : ""}
+    <dt>Why</dt><dd>${esc(x.reason)}</dd>
+    ${offered ? `<dt>Offered slots</dt><dd>${esc(offered)}</dd>` : ""}
+    ${x.selected_slot_id ? `<dt>Picked slot</dt><dd>${esc(slotsById[x.selected_slot_id] ? fmt(slotsById[x.selected_slot_id].starts_at) : x.selected_slot_id)}</dd>` : ""}
+    ${(r.memory_saved || []).length ? `<dt>Saved to memory</dt><dd>${r.memory_saved.map(esc).join("<br>")}</dd>` : ""}
+    ${(x.flags || []).length ? `<dt>Flags</dt><dd>${x.flags.map(chip).join(" ")}</dd>` : ""}
+    <dt>Next step</dt><dd>${esc(r.next || "")}</dd>
+    <dt>How</dt><dd>${x.model ? `Skill loaded · ${esc(x.model)} · ${((x.latency_ms || 0) / 1000).toFixed(1)} s · ${x.input_tokens || 0} in / ${x.output_tokens || 0} out tokens · ${money(c)}` : `Fixed rule, no AI · ${x.latency_ms || 0} ms · $0`}</dd>
+  </dl>`;
+}
+
+function renderQueue() {
+  const slotsById = Object.fromEntries(S.slots.map((s) => [s.id, s]));
+  const pend = S.approvals.filter((a) => a.status === "pending");
+  const title = { send_followup: "Send a follow-up email to the student", release_slot: "Release this slot and notify the waitlist", move_booking: "Move the booking, then release the old slot" };
+  const textLabel = { send_followup: "Email to the student (you can edit)", release_slot: "Post to the waitlist's Discord channel (you can edit)", move_booking: "Post to the waitlist's Discord channel for the old slot (you can edit)" };
+  $("#pendingList").innerHTML = pend.length ? pend.map((p) => {
+    const a = S.appointments.find((x) => x.id === p.appointment_id) || {};
+    const pr = p.proposal || {};
+    let details = "";
+    if (p.kind === "send_followup" && (pr.offered_slot_ids || []).length) details = `Offers: ${pr.offered_slot_ids.map((id) => slotsById[id] ? fmt(slotsById[id].starts_at) : "#" + id).join("; ")}`;
+    if (p.kind === "release_slot") details = `Slot: ${esc(pr.when)} with ${esc(pr.advisor)} · trigger: ${esc(String(pr.trigger || "").replace("_", " "))}${pr.waitlist_count != null ? ` · ${pr.waitlist_count} on waitlist` : ""}`;
+    if (p.kind === "move_booking") details = `From ${esc(pr.old_when)} → <b>${esc(pr.new_when)}</b> with ${esc(pr.new_advisor)}`;
+    return `<div class="card" data-id="${p.id}">
+      <h4>${title[p.kind]}</h4>
+      <div class="muted small">${esc(p.student_name)} · appointment #${p.appointment_id} · ${fmt(a.starts_at)} · ${chip(p.kind)}</div>
+      <div class="why"><b>Agent's evidence:</b> ${esc(p.reason)}${details ? `<br>${details}` : ""}</div>
+      <label class="small muted">${textLabel[p.kind]}</label>
+      <textarea class="draft">${esc(p.draft_text)}</textarea>
+      <input type="text" class="note" placeholder="Optional note (e.g. why you rejected)" style="margin-top:6px">
+      <div class="flex" style="margin-top:8px">
+        <button class="btn approve">Approve</button>
+        <button class="btn danger reject">Reject${p.kind === "send_followup" ? "" : " (hold booking)"}</button>
+      </div></div>`;
+  }).join("") : "<p class='muted'>Nothing waiting. 🎉</p>";
+  document.querySelectorAll("#pendingList .card").forEach((card) => {
+    const id = +card.dataset.id;
+    const go = (decision, btn) => busy(btn, async () => {
+      const r = await api("decide", { approval_id: id, decision, edited_text: card.querySelector(".draft").value, note: card.querySelector(".note").value, advisor: advisor() });
+      toast(r.message); await refresh();
+    });
+    card.querySelector(".approve").onclick = (e) => go("approve", e.target);
+    card.querySelector(".reject").onclick = (e) => go("reject", e.target);
+  });
+  const done = S.approvals.filter((a) => a.status !== "pending");
+  $("#decidedTable").innerHTML = `<tr><th>When</th><th>Student</th><th>Request</th><th>Decision</th><th>By</th><th>Note</th></tr>` +
+    (done.map((p) => `<tr><td>${fmt(p.decided_at)}</td><td>${esc(p.student_name)}</td><td>${chip(p.kind)}</td><td>${chip(p.status)}</td><td>${esc(p.decided_by)}</td><td>${esc(p.decision_note || "")}</td></tr>`).join("") || `<tr><td colspan=6 class="muted">None yet</td></tr>`);
+}
+
+function renderSlots() {
+  $("#slotTable").innerHTML = `<tr><th>#</th><th>When</th><th>Advisor</th><th>Status</th><th>Student</th></tr>` +
+    S.slots.map((s) => `<tr><td>${s.id}</td><td>${fmt(s.starts_at)}</td><td>${esc(s.advisor_name)}</td><td>${chip(s.status)}</td><td>${s.status === "booked" ? esc(s.student_name || "") : ""}</td></tr>`).join("");
+  $("#waitTable").innerHTML = `<tr><th>Student</th><th>Joined</th></tr>` + S.waitlist.map((w) => `<tr><td>${esc(w.student_name)}</td><td>${fmt(w.joined_at)}</td></tr>`).join("");
+}
+
+function renderMemory() {
+  $("#memTable").innerHTML = `<tr><th>Student</th><th>Fact</th><th>Learned from</th><th>Saved</th><th></th></tr>` +
+    (S.memory.map((m) => `<tr><td>${esc(m.student_name)}</td><td>${esc(m.fact)}</td><td>${m.source_appointment_id ? "appointment #" + m.source_appointment_id : "earlier quarter"}</td><td>${fmt(m.created_at)}</td><td><button class="btn danger" data-forget="${m.id}" style="padding:3px 10px">Delete</button></td></tr>`).join("") || `<tr><td colspan=5 class="muted">Nothing saved yet</td></tr>`);
+  document.querySelectorAll("[data-forget]").forEach((b) => b.onclick = () => busy(b, async () => { await api("forget_memory", { memory_id: +b.dataset.forget }); toast("Deleted."); await refresh(); }));
+}
+
+function renderLog() {
+  $("#excTable").innerHTML = `<tr><th>When</th><th>Student</th><th>Reason</th><th>Evidence</th><th>Status</th><th></th></tr>` +
+    (S.exceptions.map((e) => `<tr><td>${fmt(e.created_at)}</td><td>${esc(e.student_name || "")}</td><td>${esc(e.reason)}</td><td class="small">${esc(e.evidence)}</td><td>${chip(e.status)}</td><td>${e.status === "open" ? `<button class="btn secondary" data-resolve="${e.id}" style="padding:3px 10px">Resolve</button>` : ""}</td></tr>`).join("") || `<tr><td colspan=6 class="muted">None</td></tr>`);
+  document.querySelectorAll("[data-resolve]").forEach((b) => b.onclick = () => busy(b, async () => { await api("resolve_exception", { exception_id: +b.dataset.resolve }); await refresh(); }));
+  $("#outTable").innerHTML = `<tr><th>When</th><th>Student</th><th>Result</th><th>Detail</th><th class="num">Cancel → reopen</th></tr>` +
+    (S.outcomes.map((o) => `<tr><td>${fmt(o.created_at)}</td><td>${esc(o.student_name)}</td><td>${chip(o.final_status)}</td><td class="small">${esc(o.detail)}</td><td class="num">${o.reopened_at ? ((new Date(o.reopened_at) - new Date(o.cancelled_at)) / 1000).toFixed(1) + " s" : ""}</td></tr>`).join("") || `<tr><td colspan=5 class="muted">None</td></tr>`);
+  $("#runTable").innerHTML = `<tr><th>When</th><th>Appt</th><th>Step</th><th>AI?</th><th>Model</th><th class="num">Time</th><th class="num">Tokens in/out</th><th class="num">Cost</th></tr>` +
+    (S.runs.map((r) => `<tr><td>${fmt(r.created_at)}</td><td>${r.appointment_id ?? ""}</td><td>${esc(r.kind)}</td><td>${r.used_llm ? "AI + Skill" : "rule/tool"}</td><td>${esc(r.model || "")}</td><td class="num">${(r.latency_ms / 1000).toFixed(2)} s</td><td class="num">${r.input_tokens}/${r.output_tokens}</td><td class="num">${r.used_llm ? money(costOf(r.model, r.input_tokens, r.output_tokens)) : "$0"}</td></tr>`).join("") || `<tr><td colspan=8 class="muted">None</td></tr>`);
+}
+
+function renderEval() {
+  const rows = S.evals.map((e) => {
+    const tin = e.details.reduce((s, d) => s + (d.input_tokens || 0), 0), tout = e.details.reduce((s, d) => s + (d.output_tokens || 0), 0);
+    const c = costOf(e.model, tin, tout);
+    const fails = e.details.filter((d) => !d.ok);
+    return `<tr><td>${fmt(e.created_at)}</td><td><b>${esc(e.model)}</b></td><td>${e.fast_path ? "on" : "off"}</td><td class="num"><b>${e.passed}/${e.total}</b></td><td class="num">${(+e.avg_seconds).toFixed(2)} s</td><td class="num">${c == null ? money(null) : money(c / e.total)}</td><td class="num">${e.details.filter((d) => d.used_llm).length}</td>
+      <td><details><summary>${fails.length ? fails.length + " missed" : "all passed"}</summary><table>${e.details.map((d) => `<tr><td>${d.ok ? "✅" : "❌"}</td><td class="small">${esc(d.reply)}</td><td class="small">expected <b>${esc(d.expected)}</b>, got <b>${esc(d.got)}</b>${d.error ? `<br><span class="bad">${esc(d.error)}</span>` : ""}</td><td class="num small">${(d.ms / 1000).toFixed(2)} s</td></tr>`).join("")}</table></details></td></tr>`;
+  }).join("");
+  $("#evalTable").innerHTML = `<tr><th>Run</th><th>Model</th><th>Fast path</th><th class="num">Passed</th><th class="num">Sec / case</th><th class="num">Cost / case</th><th class="num">AI calls</th><th>Details</th></tr>` + (rows || `<tr><td colspan=8 class="muted">No runs yet. Run the test set once per model.</td></tr>`);
+  const P = prices();
+  $("#priceTable").innerHTML = `<tr><th>Model</th><th class="num">Input</th><th class="num">Output</th><th></th></tr>` +
+    (Object.entries(P).map(([m, [i, o]]) => `<tr><td>${esc(m)}</td><td class="num">$${i}</td><td class="num">$${o}</td><td><button class="btn danger" data-delprice="${esc(m)}" style="padding:2px 8px">×</button></td></tr>`).join("") || `<tr><td colspan=4 class="muted">No prices yet: costs show "set price".</td></tr>`);
+  document.querySelectorAll("[data-delprice]").forEach((b) => b.onclick = () => { const p = prices(); delete p[b.dataset.delprice]; store.set("prices", p); renderAll(); });
+  const m = manual();
+  $("#manMin").value = m.min; $("#manWage").value = m.wage;
+  $("#manOut").innerHTML = `By hand: <b>${m.min} min</b> and <b>$${(m.min / 60 * m.wage).toFixed(2)}</b> per case.`;
+}
+
+// ---------- actions ----------
+document.querySelectorAll("#tabs button").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll("main > section").forEach((s) => s.classList.toggle("hide", s.id !== "tab-" + b.dataset.tab));
+});
+$("#btnScan").onclick = (e) => busy(e.target, async () => { const r = await api("scan_reminders"); toast(r.message); await refresh(); });
+$("#btnReset").onclick = (e) => { if (!confirm("Reset all demo data? (Model comparison results are kept.)")) return; busy(e.target, async () => { const r = await api("reset"); lastAnalysis = {}; selected = null; toast(r.message); await refresh(); }); };
+$("#btnDiscord").onclick = (e) => busy(e.target, async () => { const r = await api("test_discord"); toast(r.message); });
+document.querySelectorAll("[data-click]").forEach((b) => b.onclick = () => busy(b, async () => {
+  const r = await api("student_click", { appointment_id: selected, option: b.dataset.click, model: model() });
+  lastAnalysis[selected] = r; toast(r.next || r.message); await refresh();
+}));
+$("#btnSend").onclick = (e) => busy(e.target, async () => {
+  const text = $("#replyText").value.trim(); if (!text) return toast("Type a reply first.", true);
+  const r = await api("student_reply", { appointment_id: selected, text, from_email: $("#fromEmail").value.trim(), model: model() });
+  lastAnalysis[selected] = r; $("#replyText").value = ""; toast(r.next || r.message); await refresh();
+});
+$("#btnNoReply").onclick = (e) => busy(e.target, async () => {
+  const r = await api("no_reply", { appointment_id: selected, model: model() });
+  lastAnalysis[selected] = r; toast(r.next || r.message); await refresh();
+});
+$("#btnEval").onclick = (e) => busy(e.target, async () => {
+  toast("Running the test set… this takes about a minute.");
+  const r = await api("eval", { model: $("#evalModel").value, fast_path: $("#evalFast").checked });
+  toast(`${r.model}: ${r.passed}/${r.total} passed`); await refresh();
+});
+$("#btnPrice").onclick = () => {
+  const m = $("#priceModel").value.trim(), i = parseFloat($("#priceIn").value), o = parseFloat($("#priceOut").value);
+  if (!m || isNaN(i) || isNaN(o)) return toast("Enter model, input price, and output price.", true);
+  const p = prices(); p[m] = [i, o]; store.set("prices", p); $("#priceModel").value = $("#priceIn").value = $("#priceOut").value = ""; renderAll();
+};
+$("#manMin").onchange = () => { store.set("manMin", parseFloat($("#manMin").value) || 0); renderAll(); };
+$("#manWage").onchange = () => { store.set("manWage", parseFloat($("#manWage").value) || 0); renderAll(); };
+$("#model").onchange = () => store.set("model", model());
+$("#advisor").onchange = () => store.set("advisor", advisor());
+
+async function init() {
+  $("#advisor").value = store.get("advisor", "Advisor Rivera");
+  if (!configured) { $("#setup").classList.remove("hide"); return; }
+  try {
+    const m = await api("models");
+    const list = m.models.length ? m.models : [m.default];
+    if (!list.includes(m.default)) list.unshift(m.default);
+    const saved = store.get("model", m.default);
+    const opts = list.map((x) => `<option ${x === (list.includes(saved) ? saved : m.default) ? "selected" : ""}>${esc(x)}</option>`).join("");
+    $("#model").innerHTML = opts; $("#evalModel").innerHTML = opts;
+    await refresh();
+  } catch (e) { toast("Could not reach the SlotSaver function: " + e.message, true); }
+}
+init();
+</script>
+</body>
+</html>
