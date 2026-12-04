@@ -3,7 +3,7 @@
 SlotSaver reminds Orfalea students about advising appointments, reads their replies with an AI agent, and, only after an advisor approves, releases unused slots to the waitlist through Discord.
 
 ## How to test
-- App link: [https://aidan-s-1.github.io/BUS4498_Team_Build/]  <!-- update if the Pages URL differs -->
+- App link: https://aidan-s-1.github.io/BUS4498_Team_Build/
 - Test login: none needed. Type an advisor name in "Signed in as" (top right) if you want decisions logged under your name.
 - Waitlist channel (external tool): the Discord posts appear in our team's `#advising-waitlist` channel. Each released slot shows up in **Activity log → Outcomes** as "Waitlist notified on Discord". If a post fails, the failure appears in **Activity log → Exceptions**.
 - To run a case:
