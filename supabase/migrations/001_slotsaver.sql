@@ -182,7 +182,7 @@ begin
 
   -- Open slots the agent can offer: mornings and afternoons on the next 4 weekdays after tomorrow.
   insert into slots (advisor_id, starts_at, status)
-  select v.a, (wd.day + make_interval(hours => v.h)) at time zone 'America/Los_Angeles', 'open'
+  select v.a, (wd.day::date + make_interval(hours => v.h)) at time zone 'America/Los_Angeles', 'open'
   from (select day, row_number() over (order by day) as k
           from generate_series(today + 2, today + 10, interval '1 day') g(day)
          where extract(isodow from day) < 6
