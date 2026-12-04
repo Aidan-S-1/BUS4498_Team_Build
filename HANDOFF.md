@@ -113,4 +113,4 @@ SlotSaver reminds Orfalea students about advising appointments, reads their repl
   - **Exceptions** shows "Missing student email."
 
 ## Model comparison
-Go to **Model comparison**, pick a model, and click **Run test set**. Repeat for a second model. It runs the 12 labeled replies in `test-data/eval_cases.csv` through the Skill. Results show passed/12, seconds per case, and cost per case (enter prices from Google's pricing page). Toggle **Fast path** off and on to see the efficiency change.
+Go to **Model comparison**, pick a model, and click **Run test set**. Repeat for a second model. It runs the 12 labeled replies in `test-data/eval_cases.csv` through the Skill. Results show passed/12, seconds per case, and cost per case (enter prices from Claude's API pricing page). Toggle **Fast path** off and on to see the efficiency change.
