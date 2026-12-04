@@ -214,7 +214,7 @@
     <div class="row">
       <div class="panel col">
         <h2>Model prices (USD per 1M tokens)</h2>
-        <p class="muted small" style="margin-top:-6px">Copy from <a href="https://ai.google.dev/gemini-api/docs/pricing" target="_blank" rel="noopener">Google's Gemini pricing page</a>. Saved in this browser.</p>
+        <p class="muted small" style="margin-top:-6px">Copy from <a href="https://docs.claude.com/en/docs/about-claude/pricing" target="_blank" rel="noopener">Claude's API pricing page</a>. Saved in this browser.</p>
         <table id="priceTable"></table>
         <div class="flex" style="margin-top:8px">
           <input type="text" id="priceModel" placeholder="model name" style="width:200px">
@@ -293,7 +293,7 @@ function renderAll() {
   const ox = S.exceptions.filter((e) => e.status === "open").length;
   $("#xcount").textContent = ox; $("#xcount").classList.toggle("hide", !ox);
   const c = S.config;
-  $("#cfgStatus").innerHTML = `Gemini <span class="${c.gemini_configured ? "ok" : "bad"}">${c.gemini_configured ? "✓" : "✗"}</span> · Discord <span class="${c.discord_configured ? "ok" : "bad"}">${c.discord_configured ? "✓" : "✗"}</span> · <a href="${esc(c.skill_url.replace("raw.githubusercontent.com", "github.com").replace("/main/", "/blob/main/"))}" target="_blank" rel="noopener">Skill file</a>`;
+  $("#cfgStatus").innerHTML = `Claude <span class="${c.ai_configured ? "ok" : "bad"}">${c.ai_configured ? "✓" : "✗"}</span> · Discord <span class="${c.discord_configured ? "ok" : "bad"}">${c.discord_configured ? "✓" : "✗"}</span> · <a href="${esc(c.skill_url.replace("raw.githubusercontent.com", "github.com").replace("/main/", "/blob/main/"))}" target="_blank" rel="noopener">Skill file</a>`;
   renderOverview(); renderInbox(); renderQueue(); renderSlots(); renderMemory(); renderLog(); renderEval();
 }
 
