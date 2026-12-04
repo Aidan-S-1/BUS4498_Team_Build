@@ -54,4 +54,4 @@ Orfalea students who currently cannot find an advising appointment before regist
 - **T8:** every result is written to Outcomes, with cancel and reopen times.
 - **T10:** tool failures, missing data, injection attempts, and wrong-sender replies go to Exceptions.
 
-Secrets (Gemini key, Discord webhook) are stored in Supabase Edge Function Secrets, never in this repo. Every table has Row Level Security on, so the browser can only reach data through the agent function.
+Secrets (Claude API key, Discord webhook) are stored in Supabase Edge Function Secrets, never in this repo. Every table has Row Level Security on, so the browser can only reach data through the agent function.
