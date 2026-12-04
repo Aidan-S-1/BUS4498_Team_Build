@@ -2,7 +2,7 @@
 // One endpoint, POST { action, ... }. The browser never touches the database directly.
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets):
-//   ANTHROPIC_API_KEY    required   Claude API key (Claude Console → API keys)
+//   ANTHROPIC_API_KEY    required   Claude API key (Claude Console → API keys); CLAUDE_API_KEY also works
 //   CLAUDE_MODEL         optional   default model, e.g. claude-sonnet-5-5
 //   DISCORD_WEBHOOK_URL  required for the external tool (waitlist channel)
 //   SKILL_URL            optional   raw URL of SKILL.md (defaults to the team repo)
@@ -57,14 +57,16 @@ async function loadSkill(): Promise<string> {
 }
 
 // The AI model (Claude, through the Anthropic Messages API).
+// Accepts either secret name: ANTHROPIC_API_KEY or CLAUDE_API_KEY.
+const AI_KEY = () => env("ANTHROPIC_API_KEY") || env("CLAUDE_API_KEY");
 const ANTHROPIC_HEADERS = () => ({
   "Content-Type": "application/json",
-  "x-api-key": env("ANTHROPIC_API_KEY"),
+  "x-api-key": AI_KEY(),
   "anthropic-version": "2023-06-01",
 });
 
 async function callClaude(model: string, system: string, user: string) {
-  if (!env("ANTHROPIC_API_KEY")) throw new ToolError("ANTHROPIC_API_KEY is not set");
+  if (!AI_KEY()) throw new ToolError("ANTHROPIC_API_KEY (or CLAUDE_API_KEY) is not set");
   const t0 = Date.now();
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
@@ -538,7 +540,7 @@ async function runEval(modelIn: string, fast_path: boolean) {
 }
 
 async function listModels() {
-  if (!env("ANTHROPIC_API_KEY")) return { models: [], default: pickModel() };
+  if (!AI_KEY()) return { models: [], default: pickModel() };
   const res = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: ANTHROPIC_HEADERS() });
   if (!res.ok) return { models: [pickModel()], default: pickModel(), error: `Claude ${res.status}` };
   const data = await res.json();
@@ -570,7 +572,7 @@ async function state() {
   const waitlist = await sql`select * from waitlist order by id`;
   const evals = await sql`select id, model, fast_path, total, passed, avg_seconds, details, created_at from eval_runs order by id desc limit 20`;
   return { appointments, messages, slots, approvals, memory, outcomes, exceptions, runs, waitlist, evals,
-    config: { skill_url: SKILL_URL, discord_configured: !!env("DISCORD_WEBHOOK_URL"), ai_configured: !!env("ANTHROPIC_API_KEY"), default_model: pickModel() } };
+    config: { skill_url: SKILL_URL, discord_configured: !!env("DISCORD_WEBHOOK_URL"), ai_configured: !!AI_KEY(), default_model: pickModel() } };
 }
 
 // ---------- router ----------
