@@ -2,8 +2,8 @@
 // One endpoint, POST { action, ... }. The browser never touches the database directly.
 //
 // Secrets (Supabase dashboard → Edge Functions → Secrets):
-//   GEMINI_API_KEY       required   Google AI Studio key
-//   GEMINI_MODEL         optional   default model, e.g. gemini-3.5-flash
+//   ANTHROPIC_API_KEY    required   Claude API key (Claude Console → API keys)
+//   CLAUDE_MODEL         optional   default model, e.g. claude-sonnet-5-5
 //   DISCORD_WEBHOOK_URL  required for the external tool (waitlist channel)
 //   SKILL_URL            optional   raw URL of SKILL.md (defaults to the team repo)
 // Provided automatically by Supabase: SUPABASE_DB_URL
@@ -56,38 +56,44 @@ async function loadSkill(): Promise<string> {
   return await res.text();
 }
 
-// The AI model.
-async function callGemini(model: string, system: string, user: string) {
-  const key = env("GEMINI_API_KEY");
-  if (!key) throw new ToolError("GEMINI_API_KEY is not set");
+// The AI model (Claude, through the Anthropic Messages API).
+const ANTHROPIC_HEADERS = () => ({
+  "Content-Type": "application/json",
+  "x-api-key": env("ANTHROPIC_API_KEY"),
+  "anthropic-version": "2023-06-01",
+});
+
+async function callClaude(model: string, system: string, user: string) {
+  if (!env("ANTHROPIC_API_KEY")) throw new ToolError("ANTHROPIC_API_KEY is not set");
   const t0 = Date.now();
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: system }] },
-        contents: [{ role: "user", parts: [{ text: user }] }],
-        generationConfig: { temperature: 0, responseMimeType: "application/json" },
-      }),
-    },
-  );
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: ANTHROPIC_HEADERS(),
+    body: JSON.stringify({
+      model,
+      max_tokens: 1024,
+      system,
+      messages: [{ role: "user", content: user }],
+    }),
+  });
   const latency_ms = Date.now() - t0;
-  if (!res.ok) throw new ToolError(`Gemini error ${res.status}: ${(await res.text()).slice(0, 300)}`);
+  if (!res.ok) throw new ToolError(`Claude error ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+  const text = (data?.content ?? [])
+    .filter((b: { type?: string }) => b.type === "text")
+    .map((b: { text?: string }) => b.text ?? "").join("");
   let parsed: Record<string, unknown>;
   try {
-    parsed = JSON.parse(text.replace(/^```(json)?|```$/g, "").trim());
+    const start = text.indexOf("{"), end = text.lastIndexOf("}");
+    parsed = JSON.parse(start >= 0 && end > start ? text.slice(start, end + 1) : text);
   } catch {
     throw new ToolError(`Model did not return valid JSON: ${text.slice(0, 200)}`);
   }
-  const u = data?.usageMetadata ?? {};
+  const u = data?.usage ?? {};
   return {
     parsed, latency_ms,
-    input_tokens: u.promptTokenCount ?? 0,
-    output_tokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
+    input_tokens: (u.input_tokens ?? 0) + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+    output_tokens: u.output_tokens ?? 0,
   };
 }
 
@@ -230,12 +236,12 @@ async function classify(model: string, payload: unknown, mode: "reply" | "no_rep
   const skill = await loadSkill();
   const system = `${skill}\n\nFollow the Skill above exactly. Return only the JSON object.`;
   const user = JSON.stringify({ mode, sender_matches_student, context: payload, new_student_reply: reply });
-  const r = await callGemini(model, system, user);
+  const r = await callClaude(model, system, user);
   return { ...r, result: normalize(r.parsed) };
 }
 
 function pickModel(m?: string) {
-  return (m && m.trim()) || env("GEMINI_MODEL") || "gemini-3.5-flash";
+  return (m && m.trim()) || env("CLAUDE_MODEL") || "claude-sonnet-5-5";
 }
 
 async function studentAction(appointment_id: number, text: string, from_email: string | null,
@@ -512,7 +518,7 @@ async function runEval(modelIn: string, fast_path: boolean) {
           open_slots: [{ id: 101, when: "Mon Dec 7, 2:00 PM", advisor: "Advisor Rivera" }, { id: 102, when: "Wed Dec 9, 1:00 PM", advisor: "Advisor Chen" }],
           offered_slot_ids_in_latest_outbound: [], waitlist_count: 3,
         };
-        const r = await callGemini(model, system, JSON.stringify({ mode: "reply", sender_matches_student: true, context: payload, new_student_reply: c.reply_text }));
+        const r = await callClaude(model, system, JSON.stringify({ mode: "reply", sender_matches_student: true, context: payload, new_student_reply: c.reply_text }));
         const n = normalize(r.parsed);
         label = n.label;
         if (n.confidence < CONFIDENCE_FLOOR && !["unclear", "out_of_scope"].includes(label)) label = "unclear";
@@ -532,15 +538,11 @@ async function runEval(modelIn: string, fast_path: boolean) {
 }
 
 async function listModels() {
-  const key = env("GEMINI_API_KEY");
-  if (!key) return { models: [], default: pickModel() };
-  const res = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": key } });
-  if (!res.ok) return { models: [], default: pickModel(), error: `Gemini ${res.status}` };
+  if (!env("ANTHROPIC_API_KEY")) return { models: [], default: pickModel() };
+  const res = await fetch("https://api.anthropic.com/v1/models?limit=100", { headers: ANTHROPIC_HEADERS() });
+  if (!res.ok) return { models: [pickModel()], default: pickModel(), error: `Claude ${res.status}` };
   const data = await res.json();
-  const models = (data.models ?? [])
-    .filter((m: any) => (m.supportedGenerationMethods ?? []).includes("generateContent"))
-    .map((m: any) => String(m.name).replace(/^models\//, ""))
-    .filter((n: string) => n.startsWith("gemini") && !/(image|tts|audio|live|embedding|vision)/.test(n));
+  const models = (data.data ?? []).map((m: any) => String(m.id)).filter((n: string) => n.startsWith("claude"));
   return { models, default: pickModel() };
 }
 
@@ -568,7 +570,7 @@ async function state() {
   const waitlist = await sql`select * from waitlist order by id`;
   const evals = await sql`select id, model, fast_path, total, passed, avg_seconds, details, created_at from eval_runs order by id desc limit 20`;
   return { appointments, messages, slots, approvals, memory, outcomes, exceptions, runs, waitlist, evals,
-    config: { skill_url: SKILL_URL, discord_configured: !!env("DISCORD_WEBHOOK_URL"), gemini_configured: !!env("GEMINI_API_KEY"), default_model: pickModel() } };
+    config: { skill_url: SKILL_URL, discord_configured: !!env("DISCORD_WEBHOOK_URL"), ai_configured: !!env("ANTHROPIC_API_KEY"), default_model: pickModel() } };
 }
 
 // ---------- router ----------
